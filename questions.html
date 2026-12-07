@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Interview System</title>
+    <style>
+        body {
+            margin:0;
+            font-family:'Segoe UI', sans-serif;
+            background: linear-gradient(135deg,#667eea,#764ba2);
+            display:flex;
+            justify-content:center;
+            align-items:center;
+            height:100vh;
+        }
+        .container {
+            background:white;
+            width:600px;
+            padding:30px;
+            border-radius:20px;
+            box-shadow:0px 15px 30px rgba(0,0,0,0.2);
+            text-align:center;
+            animation:fadeIn 1s ease-in-out;
+        }
+        h1 { color:#333; }
+        #question {
+            margin:20px 0;
+            font-size:20px;
+            font-weight:bold;
+            color:#444;
+        }
+        .timer {
+            font-size:20px;
+            color:red;
+            font-weight:bold;
+        }
+        button {
+            background:#667eea;
+            color:white;
+            border:none;
+            padding:10px 20px;
+            border-radius:10px;
+            cursor:pointer;
+            font-size:16px;
+            margin-top:15px;
+            transition:0.3s;
+        }
+        button:hover {
+            background:#5a67d8;
+            transform:scale(1.05);
+        }
+        .results {
+            margin-top:25px;
+            padding:15px;
+            background:#f3f4f6;
+            border-radius:15px;
+        }
+        .results h3 { margin:8px 0; }
+        #scheduledInfo { margin-bottom:10px; font-weight:bold; color:#555; }
+        iframe {
+            width:100%;
+            height:250px;
+            border:none;
+            margin-bottom:15px;
+            border-radius:10px;
+        }
+        @keyframes fadeIn { from{opacity:0; transform:translateY(-20px);} to{opacity:1; transform:translateY(0);} }
+    </style>
+</head>
+<body>
+<div class="container" id="mainBox">
+    <h1>AI Interview Round</h1>
+
+    <!-- Video Conferencing -->
+    <iframe src="https://meet.jit.si/YourRoomName" allow="camera; microphone; fullscreen"></iframe>
+
+    <!-- Scheduled Info -->
+    <div id="scheduledInfo"></div>
+
+    <!-- Question & Timer -->
+    <div id="question">Question will appear here</div>
+    <div class="timer">Time Left: <span id="timer">60</span> sec</div>
+    <button onclick="nextQuestion()">Next Question</button>
+
+    <!-- Results -->
+    <div class="results">
+        <h3>Total Marks: <span id="score">0</span></h3>
+        <h3>Percentage: <span id="percentage">0%</span></h3>
+        <h3>Performance: <span id="performance">-</span></h3>
+    </div>
+</div>
+
+<script>
+let questions = [
+    "Tell me about yourself",
+    "What are your strengths?",
+    "Why should we hire you?"
+];
+
+let currentQuestion = 0;
+let totalScore = 0;
+let timeLeft = 60;
+let timerInterval;
+let transcript = "";
+let recognition;
+
+// Display scheduled interview info
+let date = localStorage.getItem("interviewDate");
+let time = localStorage.getItem("interviewTime");
+if(date && time){
+    document.getElementById("scheduledInfo").innerText = "Scheduled Interview: "+date+" "+time;
+}
+
+// Function to read question aloud
+function speakQuestion(text){
+    const msg = new SpeechSynthesisUtterance(text);
+    msg.lang='en-US';
+    window.speechSynthesis.speak(msg);
+}
+
+// Start listening to user voice
+function startListening(){
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SpeechRecognition){ alert("Use Chrome for voice features!"); return; }
+    recognition = new SpeechRecognition();
+    recognition.lang='en-US';
+    recognition.continuous=true;
+    transcript="";
+    recognition.onresult = function(event){
+        transcript += event.results[event.results.length-1][0].transcript + " ";
+    }
+    recognition.start();
+}
+
+// Stop listening
+function stopListening(){ if(recognition){ recognition.stop(); } }
+
+// Load a question
+function loadQuestion(){
+    if(currentQuestion >= questions.length){ showFinalScreen(); return; }
+    document.getElementById("question").innerText = questions[currentQuestion];
+    speakQuestion(questions[currentQuestion]);
+    startListening();
+    timeLeft=60;
+    document.getElementById("timer").innerText = timeLeft;
+    clearInterval(timerInterval);
+    timerInterval = setInterval(function(){
+        timeLeft--;
+        document.getElementById("timer").innerText = timeLeft;
+        if(timeLeft <=0){ clearInterval(timerInterval); nextQuestion(); }
+    },1000);
+}
+
+// Go to next question
+function nextQuestion(){
+    clearInterval(timerInterval);
+    stopListening();
+
+    // Evaluate marks based on spoken length
+    let marks=0;
+    if(transcript.trim().length>120){ marks=10; }
+    else if(transcript.trim().length>80){ marks=9; }
+    else if(transcript.trim().length>50){ marks=8; }
+    else if(transcript.trim().length>0){ marks=7; }
+    else{ marks=0; } // skipped question
+
+    totalScore+=marks;
+
+    document.getElementById("score").innerText = totalScore;
+
+    let maxMarks = questions.length * 10;
+    let percentage = (totalScore/maxMarks)*100;
+    document.getElementById("percentage").innerText = percentage.toFixed(2)+"%";
+
+    let performanceText="";
+    if(percentage>=85) performanceText="Excellent";
+    else if(percentage>=70) performanceText="Very Good";
+    else if(percentage>=50) performanceText="Good";
+    else performanceText="Needs Improvement";
+
+    document.getElementById("performance").innerText = performanceText;
+
+    currentQuestion++;
+    loadQuestion();
+}
+
+// Show final screen
+function showFinalScreen(){
+    let maxMarks=questions.length*10;
+    let percentage=(totalScore/maxMarks)*100;
+    let performanceText="";
+    if(percentage>=85) performanceText="Excellent";
+    else if(percentage>=70) performanceText="Very Good";
+    else if(percentage>=50) performanceText="Good";
+    else performanceText="Needs Improvement";
+
+    document.getElementById("mainBox").innerHTML=`
+        <h1>Interview Completed</h1>
+        <div class="results">
+            <h2>Total Marks: ${totalScore}</h2>
+            <h2>Percentage: ${percentage.toFixed(2)}%</h2>
+            <h2>Performance: ${performanceText}</h2>
+        </div>
+        <button onclick="location.reload()">Restart Interview</button>
+    `;
+}
+
+// Start first question
+loadQuestion();
+</script>
+</body>
+</html>
